@@ -20,6 +20,14 @@ type Stored = { minimized: boolean; messages: Msg[] }
 const STORAGE_KEY = 'atlas-chat'
 const MAX_PERSISTED = 20
 
+// Strip any trailing "Fuentes:" section the model may still emit — the chips below render the structured list.
+const FUENTES_TAIL = /\n*(?:#{1,6}\s*)?\*{0,2}\s*fuentes\s*:?\s*\*{0,2}\s*(?:\n[\s\S]*)?$/i
+const cleanAnswer = (s: string) => s.replace(FUENTES_TAIL, '').trim()
+const sourceLabel = (s: Source) =>
+  s.moduloTitulo && s.sectionTitle && s.sectionTitle !== s.moduloTitulo
+    ? `${s.moduloTitulo} — ${s.sectionTitle}`
+    : s.sectionTitle || s.moduloTitulo
+
 function loadState(): Stored {
   const base: Stored = {
     minimized: typeof window !== 'undefined' ? window.matchMedia('(max-width: 599px)').matches : true,
@@ -154,13 +162,15 @@ export function Chatbot() {
           )}
           {state.messages.map((m, i) => (
             <div key={i} className={m.role === 'user' ? styles.chatbotMsgUser : styles.chatbotMsgBot}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {m.role === 'assistant' ? cleanAnswer(m.content) : m.content}
+              </ReactMarkdown>
               {m.role === 'assistant' && m.sources && m.sources.length > 0 && (
                 <ul className={styles.chatbotSources}>
                   {m.sources.slice(0, 3).map((s, j) => (
                     <li key={j}>
                       <Link to={`/${s.categoriaId}/${s.moduloId}#${s.sectionSlug}`}>
-                        {s.moduloTitulo} — {s.sectionTitle}
+                        {sourceLabel(s)}
                       </Link>
                     </li>
                   ))}
