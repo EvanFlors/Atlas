@@ -10,7 +10,7 @@
     "MINIMAX_URL": "https://api.minimax.io/v1/text/chatcompletion_v2",
     "MINIMAX_MODEL": "MiniMax-M3.1-Flash",
     "EMBED_DIM": "384",
-    "MIN_SIM": "0.75",
+    "MIN_SIM": "0.40",
     "DAILY_CAP": "500",
     "ALLOWED_ORIGINS": "https://evanflors.github.io,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176,http://localhost:5177,http://localhost:5178"
   },
