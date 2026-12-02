@@ -17,6 +17,27 @@ const OUT = path.join(__dirname, '..', 'public', 'rag-index.json')
 const MODEL = process.env.EMBED_MODEL ?? 'Xenova/multilingual-e5-small'
 const MAX_CHUNK_CHARS = 4000
 
+// Chunks whose section title matches this are usually tables of contents, exercise lists or wrap-ups — they poison top-k retrieval.
+const NOISE_TITLE_RE = /^(ejercicios|s[ií]ntesis|resumen|[ií]ndice|objetivos|temario|contexto actualizado|tabla de contenidos|referencias|bibliograf|recursos)/i
+
+function proseLength(md) {
+  return md
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^\s*\|.*\|\s*$/gm, ' ')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/[#*`_>~[\]()]/g, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .length
+}
+
+function isNoise(c) {
+  if (NOISE_TITLE_RE.test(c.sectionTitle)) return true
+  if (proseLength(c.text) < 200) return true // catches intros/TOCs/short wrap-ups by content, not by heading
+  return false
+}
+
 async function walk(dir) {
   const entries = await fs.readdir(dir, { withFileTypes: true })
   const files = await Promise.all(entries.map(async (e) => {
@@ -110,7 +131,12 @@ async function main() {
     const moduloTitulo = h1 ? h1[1].trim() : moduloId
     chunks.push(...chunkMarkdown(md, { categoriaId, moduloId, moduloTitulo }))
   }
-  console.log(`Chunked into ${chunks.length} chunks`)
+  const before = chunks.length
+  const kept = chunks.filter((c) => !isNoise(c))
+  const dropped = before - kept.length
+  console.log(`Chunked into ${before} chunks; dropped ${dropped} noise chunks (indexes/ejercicios/intros < 200 chars de prosa); kept ${kept.length}`)
+  chunks.length = 0
+  chunks.push(...kept)
 
   console.log(`Loading ${MODEL} (downloads to ~/.cache/huggingface on first run)…`)
   const { pipeline } = await import('@xenova/transformers')
